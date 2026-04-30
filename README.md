@@ -1,6 +1,6 @@
 # Gmail-MCP
 
-An [MCP](https://modelcontextprotocol.io) server that exposes Gmail over the Model Context Protocol, so an MCP-aware client (Claude Desktop, Claude Code, etc.) can search threads, read messages, manage labels, and draft replies on your behalf.
+An [MCP](https://modelcontextprotocol.io) server that exposes Gmail over the Model Context Protocol, so an MCP-aware client (Omnexus, Claude Desktop, Claude Code, etc.) can search threads, read messages, manage labels, and draft replies on your behalf.
 
 ## Tools
 
