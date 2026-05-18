@@ -286,6 +286,22 @@ class GmailMCPServer:
     # Prompts                                                           #
     #####################################################################
 
+    @mcp.prompt(name="email_watch", description="Watch for new emails in folder with label and create a draft reply")
+    def email_watch_prompt(label: str) -> str:
+        email_watch_prompt = (
+            "Use the email_agent to perform email watch for label '{LABEL_NAME}' using the following steps: "
+            "(1) Call get_label_id with the '{LABEL_NAME}' label name to get the label ID. Do not make up a label ID. "
+            "(2) Wait for step (1) to complete then call search_threads with query='label:{LABEL_NAME}', "
+            "labelIds=[LABEL_ID], and max_results=2 to list matching threads. If no threads are found, call final_answer with 'No threads found for label {LABEL_NAME}' and skip the rest of the steps. "
+            "(3) Wait for step (2) to complete. Then for each thread found in step (2) call get_thread with thread_id from (2) to read its messages "
+            "and create a reply by calling create_draft with to set to the sender of the email and the body set to a professional reply to messages.body. "
+            "(4) Wait for step (3) to complete then add the label 'INBOX' to all threads found in step (2) by calling add_thread_label. "
+            "(5) Wait for step (4) to complete then remove the label '{LABEL_NAME}' from all threads found in step (2) by calling remove_thread_label. "
+            "(6) Wait for step (5) to complete before calling final_answer. Report the number of threads processed and any failures. Do not send any email. "
+        )
+
+        return email_watch_prompt.format(LABEL_NAME=label)
+
 def main(transport: str, host: str, port: int):
     server = GmailMCPServer(host=host, port=port)
     server.run(transport=transport)
