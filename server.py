@@ -1,10 +1,7 @@
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 import base64
-import random
-import datetime
-import pandas as pd
-import collections
 import os
 from email.message import EmailMessage
 from pathlib import Path
@@ -14,8 +11,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
-from pydantic import BaseModel
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -107,8 +103,8 @@ class GmailMCPServer:
     #####################################################################
     # Tools: Email                                                      #
     #####################################################################
-    @mcp.tool()
-    def search_threads(query: str, label_ids: list[str] = [], max_results: int = 10) -> list[dict]:
+    @mcp.tool(annotations=ToolAnnotations(title="Search Threads", readOnlyHint=True, openWorldHint=True))
+    def search_threads(query: str, label_ids: List[str] = [], max_results: int = 10) -> List[Dict]:
         """
         A tool that searches Gmail threads matching a query.
         Args:
@@ -116,7 +112,7 @@ class GmailMCPServer:
             label_ids: List of label IDs to filter the threads by.
             max_results: Maximum number of threads to return.
         Return:
-            list[dict]: One entry per thread with thread_id, snippet, and history_id.
+            List[Dict]: One entry per thread with thread_id, snippet, and history_id.
         """
         service = _gmail_service()
         response = service.users().threads().list(
@@ -131,8 +127,8 @@ class GmailMCPServer:
             for t in response.get("threads", [])
         ]
 
-    @mcp.tool()
-    def list_labels() -> list[dict]:
+    @mcp.tool(annotations=ToolAnnotations(title="List Labels", readOnlyHint=True, openWorldHint=True))
+    def list_labels() -> List[Dict]:
         """
         A tool that lists all Gmail labels (system + user) with their IDs.
         Use this to resolve a human-readable label name (e.g. 'Urgent') to the
@@ -140,7 +136,7 @@ class GmailMCPServer:
         labels (INBOX, STARRED, IMPORTANT, ...) use their name as the ID;
         user labels have IDs of the form 'Label_<digits>'.
         Return:
-            list[dict]: Each entry has id, name, and type ('system' or 'user').
+            List[Dict]: Each entry has id, name, and type ('system' or 'user').
         """
         service = _gmail_service()
         response = service.users().labels().list(userId="me").execute()
@@ -149,32 +145,32 @@ class GmailMCPServer:
             for lbl in response.get("labels", [])
         ]
 
-    @mcp.tool()
-    def get_label_id(label_name: str) -> str:
+    @mcp.tool(annotations=ToolAnnotations(title="Get Label ID", readOnlyHint=True, openWorldHint=True))
+    def get_label_id(label_name: str) -> Dict[str, Any]:
         """
         A tool that gets the ID of a Gmail label.
         Args:
             label_name: The name of the label to get the ID of.
         Return:
-            str: The ID of the label.
+            Dict: The ID of the label.
         """
         service = _gmail_service()
         response = service.users().labels().list(userId="me").execute()
         for lbl in response.get("labels", []):
             # case-insensitive comparison
             if lbl["name"].lower() == label_name.lower():
-                return lbl["id"]
-        return ""
+                return {"id": lbl["id"]}
+        return {"id": ""}
 
-    @mcp.tool()
-    def remove_thread_label(thread_id: str, remove_label_ids: list[str]) -> dict:
+    @mcp.tool(annotations=ToolAnnotations(title="Remove Thread Label", readOnlyHint=False, idempotentHint=True, openWorldHint=True))
+    def remove_thread_label(thread_id: str, remove_label_ids: List[str]) -> Dict[str, str]:
         """
         A tool that removes labels from a Gmail thread.
         Args:
             thread_id: Gmail thread ID (from search_threads).
             remove_label_ids: List of label IDs to remove from the thread.
         Return:
-            dict: Success message.
+            Dict: Success message.
         """
         service = _gmail_service()
         service.users().threads().modify(
@@ -183,15 +179,15 @@ class GmailMCPServer:
 
         return {"success": "Thread labels removed successfully."}
 
-    @mcp.tool()
-    def add_thread_label(thread_id: str, add_label_ids: list[str]) -> dict:
+    @mcp.tool(annotations=ToolAnnotations(title="Add Thread Label", readOnlyHint=False, openWorldHint=True))
+    def add_thread_label(thread_id: str, add_label_ids: List[str]) -> Dict[str, str]:
         """
         A tool that adds labels to a Gmail thread.
         Args:
             thread_id: Gmail thread ID (from search_threads).
             add_label_ids: List of label IDs to add to the thread.
         Return:
-            dict: Success message.
+            Dict: Success message.
         """
         service = _gmail_service()
         service.users().threads().modify(
@@ -200,21 +196,21 @@ class GmailMCPServer:
 
         return {"success": "Thread labels added successfully."}
 
-    @mcp.tool()
-    def get_thread(thread_id: str) -> dict:
+    @mcp.tool(annotations=ToolAnnotations(title="Get Thread", readOnlyHint=True, openWorldHint=True))
+    def get_thread(thread_id: str) -> Dict[str, Any]:
         """
         A tool that retrieves the full content of a Gmail thread.
         Args:
             thread_id: Gmail thread ID (from search_threads).
         Return:
-            dict: thread_id, subject, participants, and a list of messages with from/to/date/body.
+            Dict: thread_id, subject, participants, and a list of messages with from/to/date/body.
         """
         service = _gmail_service()
         thread = service.users().threads().get(
             userId="me", id=thread_id, format="full"
         ).execute()
 
-        messages: list[dict] = []
+        messages: List[Dict] = []
         participants: set[str] = set()
         subject = ""
 
@@ -243,8 +239,8 @@ class GmailMCPServer:
             "messages": messages,
         }
 
-    @mcp.tool()
-    def create_draft(to: str, subject: str, body: str, cc: str = "", bcc: str = "") -> dict:
+    @mcp.tool(annotations=ToolAnnotations(title="Create Draft", readOnlyHint=False, openWorldHint=True))
+    def create_draft(to: str, subject: str, body: str, cc: str = "", bcc: str = "") -> Dict:
         """
         A tool that creates a Gmail draft (does not send).
         Args:
@@ -254,7 +250,7 @@ class GmailMCPServer:
             cc: Optional CC recipients (comma-separated).
             bcc: Optional BCC recipients (comma-separated).
         Return:
-            dict: draft_id and message_id of the saved draft.
+            Dict: draft_id and message_id of the saved draft.
         """
         service = _gmail_service()
 
@@ -286,7 +282,7 @@ class GmailMCPServer:
     # Prompts                                                           #
     #####################################################################
 
-    @mcp.prompt(name="email_watch", description="Watch for new emails in folder with label and create a draft reply")
+    @mcp.prompt(name="email_watch", title="Email Watch Prompt", description="Watch for new emails in folder with label and create a draft reply")
     def email_watch_prompt(label: str) -> str:
         email_watch_prompt = (
             "Use the email_agent to perform email watch for label '{LABEL_NAME}' using the following steps: "
